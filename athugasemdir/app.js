@@ -920,15 +920,15 @@ function renderPlanView() {
   const updated = proposal.updated;
   el('planHint').textContent = lang === 'en'
     ? (sessions.length
-      ? 'The course\'s sessions as they stand in Spói now' + (updated ? ' (draft of ' + updated + ')' : '')
+      ? 'The course\'s booked sessions as they are in TermTime now' + (updated ? ' (draft of ' + updated + ')' : '')
         + '. They may still change - your answers below are taken into account.'
-      : 'No sessions registered for the course in Spói yet.')
+      : 'No sessions booked for the course yet.')
       + ' You can propose changes to the sessions, or a new session - the timetabler reviews them.'
       + ' The weeks are calendar weeks, not teaching weeks - the date of every week is in 3. Weeks.'
     : (sessions.length
-      ? 'Tímar námskeiðsins eins og þeir standa núna í Spóa' + (updated ? ' (drög frá ' + updated + ')' : '')
+      ? 'Bókaðir tímar námskeiðsins eins og þeir eru í TermTime núna' + (updated ? ' (drög frá ' + updated + ')' : '')
         + '. Geta enn breyst - athugasemdir þínar hér fyrir neðan eru teknar með.'
-      : 'Engir tímar skráðir fyrir námskeiðið í Spóa enn.')
+      : 'Engir tímar bókaðir fyrir námskeiðið enn.')
       + ' Þú getur lagt til breytingar á tímunum, eða nýjan tíma - stundatöfluhaldari fer yfir þær.'
       + ' Vikurnar eru almanaksvikur, ekki kennsluvikur - dagsetningar hverrar viku eru í 3. Vikur.';
 
