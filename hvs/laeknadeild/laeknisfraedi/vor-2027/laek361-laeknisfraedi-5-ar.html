@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="is">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LÆK361 - Læknisfræði 5 ár — Stundatafla</title>
+<link rel="icon" href="../../../../spoi.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- The site's own look (top bar, cards, dark mode, IS/EN) - a change to
+     it reaches every published page without republishing. -->
+<link rel="stylesheet" href="../../../../assets/site.css">
+<script src="../../../../assets/site.js"></script>
+<style>
+  :root { --tt-line: var(--border); --tt-holiday: #fef2f2; --tt-holiday-text: #b91c1c; }
+  @media (prefers-color-scheme: dark) {
+    :root { --tt-holiday: rgba(239, 68, 68, .12); --tt-holiday-text: #fca5a5; }
+  }
+  .wrap.wide { max-width: 1280px; }
+  /* body is a flex column (site.css): without this a wide timetable
+     stretches the whole page instead of scrolling inside its card. */
+  main, .tt-card { min-width: 0; }
+  .hero.compact { padding: 20px 0 8px; }
+  .tt-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .tt-top .crumb { margin: 0; }
+  .hero.compact h1 { font-size: clamp(26px, 4vw, 38px); margin-bottom: 8px; }
+  .hero.compact p.lede { font-size: 15px; }
+
+  .tt-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+  .tt-bar select, .tt-bar button { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 10px;
+    border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); }
+  .tt-bar button { cursor: pointer; }
+  .tt-bar button:hover { border-color: var(--accent); }
+  .tt-bar select { flex: 0 1 340px; min-width: 0; }
+  .tt-bar .spacer { flex: 1; }
+
+  /* Course key - on screen and on paper. */
+  .tt-key { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+  .tt-key span { display: inline-flex; align-items: center; gap: 6px; }
+  .tt-key b { color: var(--text); font-weight: 600; }
+  .tt-comment { white-space: pre-wrap; margin: 0; overflow-wrap: anywhere; }
+  /* "Birta til hliðar": the note as a column right of the timetable, as on
+     the printed Word timetables. Below it on a phone. */
+  .tt-body { display: flex; gap: 16px; align-items: flex-start; }
+  .tt-body > .tt-scroll { flex: 1 1 auto; min-width: 0; }
+  /* Compact, so a long note (staðlotur, teachers) stays about as tall as
+     the week beside it. */
+  .tt-side { flex: 0 0 230px; font-size: 12px; border-left: 1px solid var(--tt-line); padding-left: 14px; }
+  .tt-side h2 { font-size: 13px; margin: 0 0 6px; }
+  .tt-side .tt-comment { line-height: 1.35; }
+  .tt-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
+
+  .tt-grid { display: grid; grid-template-columns: 52px repeat(var(--days), minmax(0, 1fr));
+    border-top: 1px solid var(--tt-line); }
+  /* Day headers stay in view while scrolling down a long day. */
+  .tt-head { position: sticky; top: 60px; z-index: 2; background: var(--surface); font-weight: 600;
+    font-size: 13px; padding: 7px 4px; text-align: center; border-bottom: 1px solid var(--tt-line); }
+  .tt-times { position: relative; background: var(--surface); }
+  .tt-time { position: absolute; right: 6px; font-size: 11px; color: var(--muted); transform: translateY(-50%); }
+  .tt-time:first-child { transform: none; }
+  .tt-day { position: relative; border-left: 1px solid var(--tt-line); }
+  .tt-line { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--tt-line); opacity: .7; }
+  .tt-ev { position: absolute; border-radius: 6px; padding: 3px 5px; font-size: 11px; line-height: 1.25;
+    overflow: hidden; color: #fff; border: 1px solid rgba(0, 0, 0, .15); box-sizing: border-box; }
+  .tt-ev b { display: block; font-size: 12px; }
+  .tt-ev span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .95; }
+  .tt-empty { color: var(--muted); padding: 16px 0; margin: 0; }
+  /* A named day from the school's calendar (Páskar, Skírdagur...) - the
+     same faint red band and label Stundatöflur shows. */
+  .tt-head.tt-holiday, .tt-day.tt-holiday { background: var(--tt-holiday); }
+  .tt-holiday-name { display: block; font-weight: 500; font-size: 11px; color: var(--tt-holiday-text); }
+
+  .tt-list { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tt-list th, .tt-list td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--tt-line);
+    vertical-align: top; }
+  .tt-list th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .card + .card { margin-top: 14px; }
+  .print-only { display: none; }
+  @media print { .tt-key.print-only { display: flex; } }
+
+  /* A phone: the whole week, scrolled sideways rather than squeezed; the
+     times stay on the left. */
+  @media (max-width: 760px) {
+    .card.tt-card { padding: 16px 12px; }
+    .tt-bar { flex-wrap: nowrap; }
+    .tt-bar select { flex: 1 1 0; }
+    .tt-bar .spacer, #print { display: none; }
+    .tt-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .tt-grid { grid-template-columns: 46px repeat(var(--days), minmax(112px, 1fr)); min-width: max-content; }
+    .tt-head { position: static; }
+    .tt-times, .tt-grid > .tt-head:first-child { position: sticky; left: 0; z-index: 3; }
+    .tt-body { flex-direction: column; }
+    .tt-body > .tt-scroll { width: 100%; }
+    .tt-side { flex-basis: auto; border-left: 0; border-top: 1px solid var(--tt-line); padding: 12px 0 0; }
+  }
+
+  /* Paper / PDF: the chosen week on one landscape page, with the key. */
+  @page { size: A4 landscape; margin: 10mm; }
+  @media print {
+    body { background: #fff; color: #000; display: block; min-height: 0; }
+    .topbar, .footer, .no-print, .crumb { display: none !important; }
+    .print-only { display: block; }
+    .hero.compact { padding: 0 0 6px; }
+    .hero.compact h1 { font-size: 20px; margin: 0 0 2px; }
+    .hero.compact p.lede { font-size: 12px; color: #333; }
+    .wrap, .wrap.wide { max-width: none; padding: 0; }
+    main { padding: 0; }
+    .card { border: 0; box-shadow: none; padding: 0; background: #fff; }
+    .tt-head { position: static; background: #fff; }
+    .tt-scroll { overflow: visible; }
+    .tt-grid { grid-template-columns: 40px repeat(var(--days), minmax(0, 1fr)); min-width: 0; }
+    .tt-times { position: relative; }
+    .tt-grid > .tt-head:first-child { position: static; }
+    .tt-ev, .tt-swatch, .tt-holiday { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .tt-side { flex-basis: 200px; font-size: 10px; }
+    /* Heading, key and the week on one landscape page. */
+    .tt-card { zoom: .8; }
+    #printWeek { font-weight: 600; font-size: 13px; margin: 0 0 6px; }
+  }
+</style>
+</head>
+<body>
+
+<main>
+  <section class="hero compact">
+    <div class="wrap wide">
+      <!-- No site menu here: a teacher or student reads this page, and the
+           crumbs lead back up. The language switch stays - course, deild
+           and námsbraut names come in English too. -->
+      <div class="tt-top">
+        <p class="crumb"><a href="../../../">← HVS</a> › <a href="../../../laeknadeild/"><span class="i18n" lang="is">Læknadeild</span><span class="i18n" lang="en">Faculty of Medicine</span></a> › <a href="../../../laeknadeild/laeknisfraedi/"><span class="i18n" lang="is">Læknisfræði</span><span class="i18n" lang="en">Medicine</span></a></p>
+        <div class="lang-switch" role="group" aria-label="Tungumál / Language">
+          <button type="button" data-lang="is" aria-pressed="true">IS</button>
+          <button type="button" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+      </div>
+      <h1>LÆK361 - Læknisfræði 5 ár</h1>
+      <p class="lede"><span class="term">Vor 2027</span> ·
+        <span class="i18n" lang="is">Síðast uppfært 2026-12-17 · Birt úr Spóa; breytingar geta orðið.</span><span class="i18n" lang="en">Last updated 2026-12-17 · Published from Spói; changes may occur.</span></p>
+    </div>
+  </section>
+
+  <div class="wrap wide">
+    <section class="card tt-card">
+      <div class="tt-bar no-print">
+        <button type="button" id="prev">&larr;</button>
+        <select id="week"></select>
+        <button type="button" id="next">&rarr;</button>
+        <span class="spacer"></span>
+        <button type="button" id="print"></button>
+      </div>
+      <p id="printWeek" class="print-only"></p>
+      <!-- The course key: on paper only - on screen "Allir tímar" below
+           names every course, in its colour. -->
+      <div class="tt-key print-only" id="key"></div>
+      <div class="tt-body">
+        <div class="tt-scroll"><div id="grid"></div></div>
+        <!-- "Athugasemd á vef" with "Birta til hliðar við töfluna". -->
+        <aside class="tt-side" id="commentSide" hidden>
+          <h2 id="commentSideTitle"></h2>
+          <p id="commentSideText" class="tt-comment"></p>
+        </aside>
+      </div>
+    </section>
+    <!-- "Athugasemd á vef" from Stundatöflur - only when there is one. -->
+    <section class="card" id="commentCard" hidden>
+      <h2 id="commentTitle"></h2>
+      <p id="comment" class="tt-comment"></p>
+    </section>
+    <section class="card no-print">
+      <h2 id="listTitle"></h2>
+      <div style="overflow-x:auto"><table class="tt-list" id="list"></table></div>
+    </section>
+    <section class="card no-print" id="teachersCard" hidden>
+      <h2 id="teachersTitle"></h2>
+      <div style="overflow-x:auto"><table class="tt-list" id="teachers"></table></div>
+    </section>
+  </div>
+</main>
+<footer class="footer compact">
+  <div class="wrap">
+    <img src="../../../../spoi.png" alt="">
+    <div><strong>Spói</strong><span class="tagline">Scheduling Planning Optimization Interface</span></div>
+  </div>
+</footer>
+<script id="tt-data" type="application/json">{"name": "LÆK361 - Læknisfræði 5 ár", "isoYear": 2027, "weeks": [{"week": 1, "monday": "2027-01-04"}, {"week": 2, "monday": "2027-01-11"}, {"week": 3, "monday": "2027-01-18"}, {"week": 4, "monday": "2027-01-25"}, {"week": 5, "monday": "2027-02-01"}, {"week": 6, "monday": "2027-02-08"}, {"week": 7, "monday": "2027-02-15"}, {"week": 8, "monday": "2027-02-22"}, {"week": 9, "monday": "2027-03-01"}, {"week": 10, "monday": "2027-03-08"}, {"week": 11, "monday": "2027-03-15"}, {"week": 12, "monday": "2027-03-22"}, {"week": 13, "monday": "2027-03-29"}, {"week": 14, "monday": "2027-04-05"}, {"week": 15, "monday": "2027-04-12"}, {"week": 16, "monday": "2027-04-19"}, {"week": 19, "monday": "2027-05-10"}, {"week": 20, "monday": "2027-05-17"}, {"week": 33, "monday": "2027-08-16"}, {"week": 34, "monday": "2027-08-23"}, {"week": 36, "monday": "2027-09-06"}, {"week": 38, "monday": "2027-09-20"}, {"week": 39, "monday": "2027-09-27"}, {"week": 40, "monday": "2027-10-04"}, {"week": 41, "monday": "2027-10-11"}, {"week": 42, "monday": "2027-10-18"}, {"week": 43, "monday": "2027-10-25"}, {"week": 44, "monday": "2027-11-01"}, {"week": 45, "monday": "2027-11-08"}, {"week": 46, "monday": "2027-11-15"}, {"week": 47, "monday": "2027-11-22"}, {"week": 48, "monday": "2027-11-29"}], "courses": [{"id": "LÆK202F", "name": "Lyflæknisfræði, fræðileg", "color": "", "nameEn": "Internal Medicine, theoretical"}, {"id": "LÆK203F", "name": "Lyflæknisfræði, klínísk", "color": "", "nameEn": "Internal Medicine, Clinical"}, {"id": "LÆK204F", "name": "Skurðlæknisfræði, fræðileg", "color": "", "nameEn": "Surgery, theoretical"}, {"id": "LÆK205F", "name": "Skurðlæknisfræði, klínísk", "color": "", "nameEn": "Surgery, clinical"}, {"id": "LÆK206F", "name": "Háls- nef- og eyrnasjúkdómafræði", "color": "", "nameEn": "Otorhinolaryngology"}, {"id": "LÆK208F", "name": "Klínísk aðferð: Samskiptafræði - Læknir/sjúklingur IV", "color": "", "nameEn": "Clinical Method: The doctor, his patient and the illness IV"}, {"id": "LÆK403F", "name": "Erfðalæknisfræði", "color": "", "nameEn": "Medical Genetics"}, {"id": "LÆK406F", "name": "Augnsjúkdómafræði", "color": "", "nameEn": "Ophthalmology"}, {"id": "LÆK407F", "name": "Húð- og kynsjúkdómafræði", "color": "", "nameEn": "Dermatology and sexually transmitted diseases"}, {"id": "LÆK408F", "name": "Klínísk aðferð: Samskiptafræði - Læknir/sjúklingur V", "color": "", "nameEn": "Clinical Method: The doctor, his patient and the illness V"}, {"id": "LÆK613F", "name": "Klínísk eitrunarfræði", "color": "", "nameEn": "Clinical toxicology"}, {"id": "LÆK614F", "name": "Endurhæfingarfræði", "color": "", "nameEn": "Rehabilitation"}, {"id": "LÆK615F", "name": "Réttarlæknisfræði", "color": "", "nameEn": "Forensic Medicine"}, {"id": "LÆK616F", "name": "Bráðalækningar", "color": "", "nameEn": "Emergency Medicine"}, {"id": "LÆK617F", "name": "Svæfinga- og gjörgæslulækningar", "color": "", "nameEn": "Anaesthesia and Intensive Care"}, {"id": "LÆK618F", "name": "Heimilislæknisfræði", "color": "", "nameEn": "Family Medicine"}, {"id": "LÆK620F", "name": "Upplýsingatækni í heilbrigðisvísindum", "color": "", "nameEn": "Information technology in health sciences"}, {"id": "LÆK621F", "name": "Klínisk aðferð/samskiptafræði VI", "color": "", "nameEn": "Introduction to Clinical medicine/communicational skills VI"}], "sessions": [{"course": "LÆK202F", "kind": "Fyrirlestur", "day": 0, "start": "12:30", "end": "16:30", "weeks": [5], "room": "EIR105C", "teachers": ["SH", "KKA", "IJG", "DL", "GG", "BRL", "BG", "HP", "RB", "IJI", "SMM", "DOA", "SYK", "GMG", "HE", "SK", "MKM", "ÁDJ", "AB", "ESB", "GÞG", "ÞJL", "RP", "GDB", "MG", "GT", "SS"]}, {"course": "LÆK202F", "kind": "Verklegt 1", "day": 0, "start": "12:30", "end": "16:30", "weeks": [7, 8, 9, 10, 11, 12, 14, 15, 16], "room": "Lg-229", "teachers": ["SH", "KKA", "IJG", "DL", "GG", "BRL", "BG", "HP", "RB", "IJI", "SMM", "DOA", "SYK", "GMG", "HE", "SK", "MKM", "ÁDJ", "AB", "ESB", "GÞG", "ÞJL", "RP", "GDB", "MG", "GT", "SS"]}, {"course": "LÆK202F", "kind": "Verklegt 3", "day": 1, "start": "12:30", "end": "15:40", "weeks": [7, 8, 9, 10, 11, 12, 14, 15, 16, 38], "room": "E101C", "teachers": ["SH", "KKA", "IJG", "DL", "GG", "BRL", "BG", "HP", "RB", "IJI", "SMM", "DOA", "SYK", "GMG", "HE", "SK", "MKM", "ÁDJ", "AB", "ESB", "GÞG", "ÞJL", "RP", "GDB", "MG", "GT", "SS"]}, {"course": "LÆK202F", "kind": "Verklegt 2", "day": 1, "start": "12:30", "end": "16:30", "weeks": [7, 8, 9, 10, 11, 12, 14, 15, 16, 39, 41], "room": "Lg-229", "teachers": ["SH", "KKA", "IJG", "DL", "GG", "BRL", "BG", "HP", "RB", "IJI", "SMM", "DOA", "SYK", "GMG", "HE", "SK", "MKM", "ÁDJ", "AB", "ESB", "GÞG", "ÞJL", "RP", "GDB", "MG", "GT", "SS"]}, {"course": "LÆK202F", "kind": "Fyrirlestur", "day": 1, "start": "12:30", "end": "16:30", "weeks": [10], "room": "EIR105C", "teachers": ["SH", "KKA", "IJG", "DL", "GG", "BRL", "BG", "HP", "RB", "IJI", "SMM", "DOA", "SYK", "GMG", "HE", "SK", "MKM", "ÁDJ", "AB", "ESB", "GÞG", "ÞJL", "RP", "GDB", "MG", "GT", "SS"]}, {"course": "LÆK202F", "kind": "Fyrirlestur", "day": 2, "start": "12:30", "end": "16:30", "weeks": [6], "room": "EIR105C", "teachers": ["SH", "KKA", "IJG", "DL", "GG", "BRL", "BG", "HP", "RB", "IJI", "SMM", "DOA", "SYK", "GMG", "HE", "SK", "MKM", "ÁDJ", "AB", "ESB", "GÞG", "ÞJL", "RP", "GDB", "MG", "GT", "SS"]}, {"course": "LÆK202F", "kind": "Verklegt 4", "day": 3, "start": "12:30", "end": "15:40", "weeks": [7, 8, 9, 10, 11, 13, 14, 15, 19, 20, 38, 40], "room": "E101C", "teachers": ["SH", "KKA", "IJG", "DL", "GG", "BRL", "BG", "HP", "RB", "IJI", "SMM", "DOA", "SYK", "GMG", "HE", "SK", "MKM", "ÁDJ", "AB", "ESB", "GÞG", "ÞJL", "RP", "GDB", "MG", "GT", "SS"]}, {"course": "LÆK202F", "kind": "Verklegt 5", "day": 3, "start": "12:30", "end": "16:30", "weeks": [7, 8, 9, 10, 11, 13, 14, 15, 19, 20, 39, 41], "room": "E101C", "teachers": ["SH", "KKA", "IJG", "DL", "GG", "BRL", "BG", "HP", "RB", "IJI", "SMM", "DOA", "SYK", "GMG", "HE", "SK", "MKM", "ÁDJ", "AB", "ESB", "GÞG", "ÞJL", "RP", "GDB", "MG", "GT", "SS"]}, {"course": "LÆK202F", "kind": "Fyrirlestur", "day": 4, "start": "12:30", "end": "16:30", "weeks": [4, 7, 8, 9, 11, 13, 14, 16], "room": "EIR-023B sérstofa", "teachers": ["SH", "KKA", "IJG", "DL", "GG", "BRL", "BG", "HP", "RB", "IJI", "SMM", "DOA", "SYK", "GMG", "HE", "SK", "MKM", "ÁDJ", "AB", "ESB", "GÞG", "ÞJL", "RP", "GDB", "MG", "GT", "SS"]}, {"course": "LÆK203F", "kind": "Verklegt 1", "day": 0, "start": "13:20", "end": "16:30", "weeks": [44], "room": "EIR321B", "teachers": ["SH", "KKA", "IJG", "RP", "DL", "GG", "BRL", "BG", "HP", "RB", "LÞ", "SMM", "DOA", "SYK", "GMG", "ISÓ", "HE", "ÞJH", "AB", "ESB", "GÞG", "ÞJL", "MG", "KÞ", "PTÖ", "SS"]}, {"course": "LÆK203F", "kind": "Ekki vitað", "day": 0, "start": "15:00", "end": "16:30", "weeks": [47], "room": "EIR321B", "teachers": ["SH", "KKA", "IJG", "RP", "DL", "GG", "BRL", "BG", "HP", "RB", "LÞ", "SMM", "DOA", "SYK", "GMG", "ISÓ", "HE", "ÞJH", "AB", "ESB", "GÞG", "ÞJL", "MG", "KÞ", "PTÖ", "SS"]}, {"course": "LÆK203F", "kind": "Verklegt 2", "day": 1, "start": "12:30", "end": "16:30", "weeks": [42, 43], "room": "Lg-343", "teachers": ["SH", "KKA", "IJG", "RP", "DL", "GG", "BRL", "BG", "HP", "RB", "LÞ", "SMM", "DOA", "SYK", "GMG", "ISÓ", "HE", "ÞJH", "AB", "ESB", "GÞG", "ÞJL", "MG", "KÞ", "PTÖ", "SS"]}, {"course": "LÆK204F", "kind": "Verklegt 1", "day": 0, "start": "08:20", "end": "13:10", "weeks": [33, 48], "room": "HB-4", "teachers": ["ÞJA", "KGG", "BJ", "PHM", "JR", "ÞI", "HP", "TG", "BGV", "SMF", "EBV", "HMB", "ÞH", "SG", "SP", "ÓS", "RH", "ÞS", "KHH", "BKJ", "JA", "SLR"]}, {"course": "LÆK204F", "kind": "Verklegt 2", "day": 0, "start": "13:20", "end": "16:30", "weeks": [33, 48], "room": "Á306", "teachers": ["ÞJA", "KGG", "BJ", "PHM", "JR", "ÞI", "HP", "TG", "BGV", "SMF", "EBV", "HMB", "ÞH", "SG", "SP", "ÓS", "RH", "ÞS", "KHH", "BKJ", "JA", "SLR"]}, {"course": "LÆK204F", "kind": "Verklegt 3", "day": 1, "start": "08:20", "end": "16:30", "weeks": [33, 46, 47, 48], "room": "Edda-E-103", "teachers": ["ÞJA", "KGG", "BJ", "PHM", "JR", "ÞI", "HP", "TG", "BGV", "SMF", "EBV", "HMB", "ÞH", "SG", "SP", "ÓS", "RH", "ÞS", "KHH", "BKJ", "JA", "SLR"]}, {"course": "LÆK204F", "kind": "Verklegt 4", "day": 1, "start": "13:20", "end": "16:30", "weeks": [40, 46, 47, 48], "room": "S-114", "teachers": ["ÞJA", "KGG", "BJ", "PHM", "JR", "ÞI", "HP", "TG", "BGV", "SMF", "EBV", "HMB", "ÞH", "SG", "SP", "ÓS", "RH", "ÞS", "KHH", "BKJ", "JA", "SLR"]}, {"course": "LÆK204F", "kind": "Verklegt 5", "day": 2, "start": "08:20", "end": "11:30", "weeks": [33, 34, 36], "room": "HB-3", "teachers": ["ÞJA", "KGG", "BJ", "PHM", "JR", "ÞI", "HP", "TG", "BGV", "SMF", "EBV", "HMB", "ÞH", "SG", "SP", "ÓS", "RH", "ÞS", "KHH", "BKJ", "JA", "SLR"]}, {"course": "LÆK204F", "kind": "Ekki vitað", "day": 2, "start": "11:40", "end": "13:10", "weeks": [33], "room": "HB-1", "teachers": ["ÞJA", "KGG", "BJ", "PHM", "JR", "ÞI", "HP", "TG", "BGV", "SMF", "EBV", "HMB", "ÞH", "SG", "SP", "ÓS", "RH", "ÞS", "KHH", "BKJ", "JA", "SLR"]}, {"course": "LÆK204F", "kind": "Verklegt 6", "day": 2, "start": "13:20", "end": "16:30", "weeks": [33, 34, 36], "room": "HB-2", "teachers": ["ÞJA", "KGG", "BJ", "PHM", "JR", "ÞI", "HP", "TG", "BGV", "SMF", "EBV", "HMB", "ÞH", "SG", "SP", "ÓS", "RH", "ÞS", "KHH", "BKJ", "JA", "SLR"]}, {"course": "LÆK204F", "kind": "Verklegt 7", "day": 3, "start": "12:30", "end": "16:30", "weeks": [48], "room": "Lg-343", "teachers": ["ÞJA", "KGG", "BJ", "PHM", "JR", "ÞI", "HP", "TG", "BGV", "SMF", "EBV", "HMB", "ÞH", "SG", "SP", "ÓS", "RH", "ÞS", "KHH", "BKJ", "JA", "SLR"]}, {"course": "LÆK204F", "kind": "Fyrirlestur", "day": 3, "start": "13:20", "end": "16:30", "weeks": [15], "room": "EIR-023B", "teachers": ["ÞJA", "KGG", "BJ", "PHM", "JR", "ÞI", "HP", "TG", "BGV", "SMF", "EBV", "HMB", "ÞH", "SG", "SP", "ÓS", "RH", "ÞS", "KHH", "BKJ", "JA", "SLR"]}, {"course": "LÆK205F", "kind": "Ekki vitað 1", "day": 3, "start": "08:20", "end": "09:50", "weeks": [43], "room": "E105C", "teachers": ["ÞJA", "EHH", "PHM", "ÞI", "HP", "TG", "BGV", "SMF", "EBV", "HMB", "ÞH", "ISÓ", "OB", "SG", "ÞS", "KHH", "BKJ", "JA"]}, {"course": "LÆK205F", "kind": "Ekki vitað 2", "day": 3, "start": "15:00", "end": "16:30", "weeks": [43], "room": "E105C", "teachers": ["ÞJA", "EHH", "PHM", "ÞI", "HP", "TG", "BGV", "SMF", "EBV", "HMB", "ÞH", "ISÓ", "OB", "SG", "ÞS", "KHH", "BKJ", "JA"]}, {"course": "LÆK206F", "kind": "Verklegt 1", "day": 1, "start": "12:30", "end": "15:40", "weeks": [45, 46], "room": "E101C", "teachers": ["HP", "GT"]}, {"course": "LÆK206F", "kind": "Verklegt 2", "day": 1, "start": "12:30", "end": "15:40", "weeks": [45, 46], "room": "E103C", "teachers": ["HP", "GT"]}, {"course": "LÆK206F", "kind": "Verklegt 3", "day": 3, "start": "12:30", "end": "15:40", "weeks": [45, 46], "room": "E101C", "teachers": ["HP", "GT"]}, {"course": "LÆK206F", "kind": "Verklegt 4", "day": 3, "start": "12:30", "end": "15:40", "weeks": [46], "room": "E103C", "teachers": ["HP", "GT"]}, {"course": "LÆK208F", "kind": "Ekki vitað 1", "day": 2, "start": "08:20", "end": "10:40", "weeks": [34], "room": "Lg-308", "teachers": ["BG", "EB", "ISÓ", "ÞJ", "THR", "GDB"]}, {"course": "LÆK208F", "kind": "Ekki vitað 2", "day": 2, "start": "08:20", "end": "10:40", "weeks": [34], "room": "Lg-344", "teachers": ["BG", "EB", "ISÓ", "ÞJ", "THR", "GDB"]}, {"course": "LÆK208F", "kind": "Ekki vitað 3", "day": 2, "start": "08:20", "end": "10:40", "weeks": [34], "room": "Lg-124", "teachers": ["BG", "EB", "ISÓ", "ÞJ", "THR", "GDB"]}, {"course": "LÆK208F", "kind": "Ekki vitað 4", "day": 2, "start": "08:20", "end": "10:40", "weeks": [34], "room": "Lg-229", "teachers": ["BG", "EB", "ISÓ", "ÞJ", "THR", "GDB"]}, {"course": "LÆK208F", "kind": "Verklegt 1", "day": 2, "start": "10:50", "end": "14:00", "weeks": [34], "room": "Lg-308", "teachers": ["BG", "EB", "ISÓ", "ÞJ", "THR", "GDB"]}, {"course": "LÆK208F", "kind": "Verklegt 2", "day": 2, "start": "10:50", "end": "14:00", "weeks": [34], "room": "Lg-344", "teachers": ["BG", "EB", "ISÓ", "ÞJ", "THR", "GDB"]}, {"course": "LÆK208F", "kind": "Verklegt 3", "day": 2, "start": "10:50", "end": "14:00", "weeks": [34], "room": "Lg-124", "teachers": ["BG", "EB", "ISÓ", "ÞJ", "THR", "GDB"]}, {"course": "LÆK208F", "kind": "Verklegt 4", "day": 2, "start": "10:50", "end": "14:00", "weeks": [34], "room": "Lg-310", "teachers": ["BG", "EB", "ISÓ", "ÞJ", "THR", "GDB"]}, {"course": "LÆK208F", "kind": "Verklegt 5", "day": 2, "start": "13:20", "end": "16:30", "weeks": [34], "room": "Lg-308", "teachers": ["BG", "EB", "ISÓ", "ÞJ", "THR", "GDB"]}, {"course": "LÆK208F", "kind": "Verklegt 6", "day": 2, "start": "13:20", "end": "16:30", "weeks": [34], "room": "Lg-344", "teachers": ["BG", "EB", "ISÓ", "ÞJ", "THR", "GDB"]}, {"course": "LÆK208F", "kind": "Verklegt 7", "day": 2, "start": "13:20", "end": "16:30", "weeks": [34], "room": "Lg-124", "teachers": ["BG", "EB", "ISÓ", "ÞJ", "THR", "GDB"]}, {"course": "LÆK208F", "kind": "Verklegt 8", "day": 2, "start": "13:20", "end": "16:30", "weeks": [34], "room": "Lg-310", "teachers": ["BG", "EB", "ISÓ", "ÞJ", "THR", "GDB"]}, {"course": "LÆK403F", "kind": "Fyrirlestur", "day": 0, "start": "08:20", "end": "12:20", "weeks": [1], "room": "Lg-344, verkleg stofa", "teachers": ["RA"]}, {"course": "LÆK403F", "kind": "Fyrirlestur", "day": 1, "start": "08:20", "end": "12:20", "weeks": [1], "room": "Lg-344, verkleg stofa", "teachers": ["RA"]}, {"course": "LÆK403F", "kind": "Fyrirlestur", "day": 2, "start": "08:20", "end": "12:20", "weeks": [1], "room": "Lg-344, verkleg stofa", "teachers": ["RA"]}, {"course": "LÆK403F", "kind": "Fyrirlestur", "day": 3, "start": "08:20", "end": "12:20", "weeks": [1], "room": "Lg-344, verkleg stofa", "teachers": ["RA"]}, {"course": "LÆK403F", "kind": "Fyrirlestur", "day": 4, "start": "08:20", "end": "12:20", "weeks": [1], "room": "Lg-344, verkleg stofa", "teachers": ["RA"]}, {"course": "LÆK406F", "kind": "Fyrirlestur", "day": 0, "start": "08:20", "end": "15:40", "weeks": [4], "room": "Lg-344, verkleg stofa", "teachers": ["SHH", "ÓBÓ", "DP", "GMZ", "JRG", "MSG", "HDB", "ES", "FJ", "BSG"]}, {"course": "LÆK406F", "kind": "Fyrirlestur", "day": 1, "start": "08:20", "end": "15:40", "weeks": [4], "room": "Lg-344, verkleg stofa", "teachers": ["SHH", "ÓBÓ", "DP", "GMZ", "JRG", "MSG", "HDB", "ES", "FJ", "BSG"]}, {"course": "LÆK406F", "kind": "Fyrirlestur", "day": 2, "start": "08:20", "end": "15:40", "weeks": [4], "room": "Lg-344, verkleg stofa", "teachers": ["SHH", "ÓBÓ", "DP", "GMZ", "JRG", "MSG", "HDB", "ES", "FJ", "BSG"]}, {"course": "LÆK406F", "kind": "Fyrirlestur", "day": 3, "start": "08:20", "end": "15:40", "weeks": [4], "room": "Lg-344, verkleg stofa", "teachers": ["SHH", "ÓBÓ", "DP", "GMZ", "JRG", "MSG", "HDB", "ES", "FJ", "BSG"]}, {"course": "LÆK406F", "kind": "Fyrirlestur", "day": 4, "start": "08:20", "end": "15:40", "weeks": [4], "room": "Lg-344, verkleg stofa", "teachers": ["SHH", "ÓBÓ", "DP", "GMZ", "JRG", "MSG", "HDB", "ES", "FJ", "BSG"]}, {"course": "LÆK407F", "kind": "Fyrirlestur", "day": 0, "start": "13:20", "end": "16:30", "weeks": [1, 2], "room": "Lg-343", "teachers": ["BB", "BS", "ERJ", "SD", "GÁG", "JAA", "RHÞ"]}, {"course": "LÆK407F", "kind": "Fyrirlestur", "day": 1, "start": "13:20", "end": "16:30", "weeks": [1, 2], "room": "Lg-343", "teachers": ["BB", "BS", "ERJ", "SD", "GÁG", "JAA", "RHÞ"]}, {"course": "LÆK407F", "kind": "Fyrirlestur", "day": 2, "start": "13:20", "end": "16:30", "weeks": [1, 2], "room": "Lg-343", "teachers": ["BB", "BS", "ERJ", "SD", "GÁG", "JAA", "RHÞ"]}, {"course": "LÆK407F", "kind": "Fyrirlestur", "day": 3, "start": "13:20", "end": "16:30", "weeks": [1, 2], "room": "Lg-343", "teachers": ["BB", "BS", "ERJ", "SD", "GÁG", "JAA", "RHÞ"]}, {"course": "LÆK407F", "kind": "Fyrirlestur", "day": 4, "start": "13:20", "end": "16:30", "weeks": [1], "room": "Lg-343", "teachers": ["BB", "BS", "ERJ", "SD", "GÁG", "JAA", "RHÞ"]}, {"course": "LÆK408F", "kind": "Verklegt 1", "day": 4, "start": "10:50", "end": "16:30", "weeks": [38], "room": "Lg-343", "teachers": ["BG", "HÞ", "GBP", "EB", "HB", "ÓGV", "ISÓ", "HRS", "AG", "RI", "SÞS", "GDB", "HÓÓ", "ÁSG", "ERG"]}, {"course": "LÆK408F", "kind": "Umræðutími 1", "day": 4, "start": "11:40", "end": "15:40", "weeks": [38], "room": "Lg-312, sérstofa", "teachers": ["BG", "HÞ", "GBP", "EB", "HB", "ÓGV", "ISÓ", "HRS", "AG", "RI", "SÞS", "GDB", "HÓÓ", "ÁSG", "ERG"]}, {"course": "LÆK408F", "kind": "Umræðutími 2", "day": 4, "start": "11:40", "end": "15:40", "weeks": [38], "room": "Lg-344", "teachers": ["BG", "HÞ", "GBP", "EB", "HB", "ÓGV", "ISÓ", "HRS", "AG", "RI", "SÞS", "GDB", "HÓÓ", "ÁSG", "ERG"]}, {"course": "LÆK408F", "kind": "Umræðutími 3", "day": 4, "start": "11:40", "end": "15:40", "weeks": [38], "room": "Lg-308", "teachers": ["BG", "HÞ", "GBP", "EB", "HB", "ÓGV", "ISÓ", "HRS", "AG", "RI", "SÞS", "GDB", "HÓÓ", "ÁSG", "ERG"]}, {"course": "LÆK408F", "kind": "Umræðutími 4", "day": 4, "start": "11:40", "end": "15:40", "weeks": [38], "room": "Lg-343", "teachers": ["BG", "HÞ", "GBP", "EB", "HB", "ÓGV", "ISÓ", "HRS", "AG", "RI", "SÞS", "GDB", "HÓÓ", "ÁSG", "ERG"]}, {"course": "LÆK408F", "kind": "Umræðutími 5", "day": 4, "start": "11:40", "end": "15:40", "weeks": [38], "room": "Lg-310", "teachers": ["BG", "HÞ", "GBP", "EB", "HB", "ÓGV", "ISÓ", "HRS", "AG", "RI", "SÞS", "GDB", "HÓÓ", "ÁSG", "ERG"]}, {"course": "LÆK613F", "kind": "Fyrirlestur", "day": 0, "start": "08:20", "end": "12:20", "weeks": [3], "room": "Lg-344, verkleg stofa", "teachers": ["HLB", "HMB", "LÓEC", "CPS"]}, {"course": "LÆK613F", "kind": "Fyrirlestur", "day": 0, "start": "13:20", "end": "14:50", "weeks": [3], "room": "Lg-344, verkleg stofa", "teachers": ["HLB", "HMB", "LÓEC", "CPS"]}, {"course": "LÆK613F", "kind": "Fyrirlestur", "day": 1, "start": "08:20", "end": "12:20", "weeks": [3], "room": "Lg-344, verkleg stofa", "teachers": ["HLB", "HMB", "LÓEC", "CPS"]}, {"course": "LÆK613F", "kind": "Fyrirlestur", "day": 1, "start": "13:20", "end": "14:50", "weeks": [3], "room": "Lg-344, verkleg stofa", "teachers": ["HLB", "HMB", "LÓEC", "CPS"]}, {"course": "LÆK613F", "kind": "Fyrirlestur", "day": 2, "start": "08:20", "end": "12:20", "weeks": [3], "room": "Lg-344, verkleg stofa", "teachers": ["HLB", "HMB", "LÓEC", "CPS"]}, {"course": "LÆK613F", "kind": "Fyrirlestur", "day": 4, "start": "08:20", "end": "12:20", "weeks": [3], "room": "Lg-344, verkleg stofa", "teachers": ["HLB", "HMB", "LÓEC", "CPS"]}, {"course": "LÆK614F", "kind": "Fyrirlestur", "day": 0, "start": "14:10", "end": "15:40", "weeks": [2], "room": "Lg-344, verkleg stofa", "teachers": ["AEK", "KK"]}, {"course": "LÆK614F", "kind": "Fyrirlestur", "day": 1, "start": "14:10", "end": "15:40", "weeks": [2], "room": "Lg-344, verkleg stofa", "teachers": ["AEK", "KK"]}, {"course": "LÆK614F", "kind": "Fyrirlestur", "day": 2, "start": "14:10", "end": "15:40", "weeks": [2], "room": "Lg-344, verkleg stofa", "teachers": ["AEK", "KK"]}, {"course": "LÆK615F", "kind": "Fyrirlestur", "day": 0, "start": "08:20", "end": "14:00", "weeks": [2], "room": "Lg-344, verkleg stofa", "teachers": ["SHÞ", "PGG"]}, {"course": "LÆK615F", "kind": "Fyrirlestur", "day": 1, "start": "08:20", "end": "14:00", "weeks": [2], "room": "Lg-344, verkleg stofa", "teachers": ["SHÞ", "PGG"]}, {"course": "LÆK615F", "kind": "Fyrirlestur", "day": 2, "start": "08:20", "end": "14:00", "weeks": [2], "room": "Lg-344, verkleg stofa", "teachers": ["SHÞ", "PGG"]}, {"course": "LÆK615F", "kind": "Fyrirlestur", "day": 3, "start": "08:20", "end": "12:20", "weeks": [2], "room": "Lg-344, verkleg stofa", "teachers": ["SHÞ", "PGG"]}, {"course": "LÆK615F", "kind": "Fyrirlestur", "day": 4, "start": "08:20", "end": "12:20", "weeks": [2], "room": "Lg-344, verkleg stofa", "teachers": ["SHÞ", "PGG"]}, {"course": "LÆK616F", "kind": "Fyrirlestur", "day": 0, "start": "08:20", "end": "16:30", "weeks": [4], "room": "Lg-124", "teachers": ["IJG", "HMB", "EHH", "KK", "JB", "MIS", "GKO", "AP", "IG", "HS", "EÚ", "RLJ", "ÞB", "ND", "PÓÓ", "VSI", "DCJ", "RBG", "UÓS"]}, {"course": "LÆK616F", "kind": "Fyrirlestur", "day": 4, "start": "08:20", "end": "09:50", "weeks": [4], "room": "EIR105C", "teachers": ["IJG", "HMB", "EHH", "KK", "JB", "MIS", "GKO", "AP", "IG", "HS", "EÚ", "RLJ", "ÞB", "ND", "PÓÓ", "VSI", "DCJ", "RBG", "UÓS"]}, {"course": "LÆK616F", "kind": "Fyrirlestur", "day": 4, "start": "14:10", "end": "16:30", "weeks": [4], "room": "EIR105C", "teachers": ["IJG", "HMB", "EHH", "KK", "JB", "MIS", "GKO", "AP", "IG", "HS", "EÚ", "RLJ", "ÞB", "ND", "PÓÓ", "VSI", "DCJ", "RBG", "UÓS"]}, {"course": "LÆK617F", "kind": "Verklegt", "day": 0, "start": "08:20", "end": "14:00", "weeks": [2], "room": "Lg-229a", "teachers": ["SK", "MIS"]}, {"course": "LÆK617F", "kind": "Verklegt", "day": 1, "start": "08:20", "end": "14:00", "weeks": [2], "room": "Lg-229a", "teachers": ["SK", "MIS"]}, {"course": "LÆK617F", "kind": "Verklegt", "day": 2, "start": "08:20", "end": "14:00", "weeks": [2], "room": "Lg-229a", "teachers": ["SK", "MIS"]}, {"course": "LÆK618F", "kind": "Fyrirlestur", "day": 0, "start": "08:20", "end": "09:50", "weeks": [5], "room": "Lg-344, verkleg stofa", "teachers": ["MÓT", "GÁG", "HH", "JSJ", "EHÞ", "ELS", "HB", "HP", "HK"]}, {"course": "LÆK618F", "kind": "Umræðutími", "day": 0, "start": "10:00", "end": "12:20", "weeks": [5], "room": "Lg-124", "teachers": ["MÓT", "GÁG", "HH", "JSJ", "EHÞ", "ELS", "HB", "HP", "HK"]}, {"course": "LÆK618F", "kind": "Umræðutími", "day": 0, "start": "10:00", "end": "12:20", "weeks": [5], "room": "Lg-229a", "teachers": ["MÓT", "GÁG", "HH", "JSJ", "EHÞ", "ELS", "HB", "HP", "HK"]}, {"course": "LÆK618F", "kind": "Umræðutími", "day": 0, "start": "10:00", "end": "12:20", "weeks": [5], "room": "Lg-344, verkleg stofa", "teachers": ["MÓT", "GÁG", "HH", "JSJ", "EHÞ", "ELS", "HB", "HP", "HK"]}, {"course": "LÆK618F", "kind": "Fyrirlestur", "day": 1, "start": "08:20", "end": "09:50", "weeks": [5], "room": "Lg-344, verkleg stofa", "teachers": ["MÓT", "GÁG", "HH", "JSJ", "EHÞ", "ELS", "HB", "HP", "HK"]}, {"course": "LÆK618F", "kind": "Umræðutími", "day": 1, "start": "10:00", "end": "12:20", "weeks": [5], "room": "Lg-124", "teachers": ["MÓT", "GÁG", "HH", "JSJ", "EHÞ", "ELS", "HB", "HP", "HK"]}, {"course": "LÆK618F", "kind": "Umræðutími", "day": 1, "start": "10:00", "end": "12:20", "weeks": [5], "room": "Lg-229a", "teachers": ["MÓT", "GÁG", "HH", "JSJ", "EHÞ", "ELS", "HB", "HP", "HK"]}, {"course": "LÆK618F", "kind": "Fyrirlestur", "day": 2, "start": "08:20", "end": "09:50", "weeks": [5], "room": "Lg-344, verkleg stofa", "teachers": ["MÓT", "GÁG", "HH", "JSJ", "EHÞ", "ELS", "HB", "HP", "HK"]}, {"course": "LÆK618F", "kind": "Umræðutími", "day": 2, "start": "10:00", "end": "12:20", "weeks": [5], "room": "Lg-124", "teachers": ["MÓT", "GÁG", "HH", "JSJ", "EHÞ", "ELS", "HB", "HP", "HK"]}, {"course": "LÆK618F", "kind": "Fyrirlestur", "day": 3, "start": "08:20", "end": "09:50", "weeks": [5], "room": "Lg-344, verkleg stofa", "teachers": ["MÓT", "GÁG", "HH", "JSJ", "EHÞ", "ELS", "HB", "HP", "HK"]}, {"course": "LÆK618F", "kind": "Umræðutími", "day": 3, "start": "10:00", "end": "12:20", "weeks": [5], "room": "Lg-124", "teachers": ["MÓT", "GÁG", "HH", "JSJ", "EHÞ", "ELS", "HB", "HP", "HK"]}, {"course": "LÆK618F", "kind": "Fyrirlestur", "day": 4, "start": "08:20", "end": "09:50", "weeks": [5], "room": "Lg-344, verkleg stofa", "teachers": ["MÓT", "GÁG", "HH", "JSJ", "EHÞ", "ELS", "HB", "HP", "HK"]}, {"course": "LÆK618F", "kind": "Umræðutími", "day": 4, "start": "10:00", "end": "12:20", "weeks": [5], "room": "Lg-124", "teachers": ["MÓT", "GÁG", "HH", "JSJ", "EHÞ", "ELS", "HB", "HP", "HK"]}, {"course": "LÆK620F", "kind": "Fyrirlestur", "day": 0, "start": "08:20", "end": "12:20", "weeks": [1], "room": "Lg-343", "teachers": ["ÞJL", "HMB", "HHV", "HTB"]}, {"course": "LÆK620F", "kind": "Fyrirlestur", "day": 1, "start": "08:20", "end": "12:20", "weeks": [1], "room": "Lg-343", "teachers": ["ÞJL", "HMB", "HHV", "HTB"]}, {"course": "LÆK620F", "kind": "Dæmatími", "day": 1, "start": "13:20", "end": "14:50", "weeks": [1], "room": "O-102 - Kennslustofa", "teachers": ["ÞJL", "HMB", "HHV", "HTB"]}, {"course": "LÆK620F", "kind": "Dæmatími", "day": 1, "start": "15:00", "end": "16:30", "weeks": [1], "room": "O-102 - Kennslustofa", "teachers": ["ÞJL", "HMB", "HHV", "HTB"]}, {"course": "LÆK620F", "kind": "Fyrirlestur", "day": 2, "start": "08:20", "end": "12:20", "weeks": [1], "room": "Lg-343", "teachers": ["ÞJL", "HMB", "HHV", "HTB"]}, {"course": "LÆK620F", "kind": "Dæmatími", "day": 2, "start": "13:20", "end": "14:50", "weeks": [1], "room": "O-102 - Kennslustofa", "teachers": ["ÞJL", "HMB", "HHV", "HTB"]}, {"course": "LÆK620F", "kind": "Dæmatími", "day": 2, "start": "15:00", "end": "16:30", "weeks": [1], "room": "O-102 - Kennslustofa", "teachers": ["ÞJL", "HMB", "HHV", "HTB"]}, {"course": "LÆK620F", "kind": "Fyrirlestur", "day": 3, "start": "08:20", "end": "12:20", "weeks": [1], "room": "Lg-343", "teachers": ["ÞJL", "HMB", "HHV", "HTB"]}, {"course": "LÆK621F", "kind": "Umræðutími", "day": 3, "start": "08:20", "end": "12:20", "weeks": [5], "room": "Lg-343", "teachers": ["ISÓ", "ABJ", "FJ", "ÁRI", "SAÓ", "GÁ"]}, {"course": "LÆK621F", "kind": "Umræðutími", "day": 3, "start": "08:20", "end": "12:20", "weeks": [5, 7, 9], "room": "Lg-229", "teachers": ["ISÓ", "ABJ", "FJ", "ÁRI", "SAÓ", "GÁ"]}, {"course": "LÆK621F", "kind": "Umræðutími", "day": 3, "start": "08:20", "end": "12:20", "weeks": [5, 7, 9], "room": "Lg-308 sérstofa", "teachers": ["ISÓ", "ABJ", "FJ", "ÁRI", "SAÓ", "GÁ"]}, {"course": "LÆK621F", "kind": "Umræðutími", "day": 3, "start": "08:20", "end": "12:20", "weeks": [7, 9], "room": "Lg-124", "teachers": ["ISÓ", "ABJ", "FJ", "ÁRI", "SAÓ", "GÁ"]}, {"course": "LÆK621F", "kind": "Umræðutími", "day": 3, "start": "12:30", "end": "15:40", "weeks": [5, 7, 9], "room": "Lg-124", "teachers": ["ISÓ", "ABJ", "FJ", "ÁRI", "SAÓ", "GÁ"]}, {"course": "LÆK621F", "kind": "Umræðutími", "day": 3, "start": "12:30", "end": "15:40", "weeks": [5, 7, 9], "room": "Lg-229", "teachers": ["ISÓ", "ABJ", "FJ", "ÁRI", "SAÓ", "GÁ"]}, {"course": "LÆK621F", "kind": "Umræðutími", "day": 3, "start": "12:30", "end": "15:40", "weeks": [5, 7, 9], "room": "Lg-308 sérstofa", "teachers": ["ISÓ", "ABJ", "FJ", "ÁRI", "SAÓ", "GÁ"]}], "holidays": [{"name": "Páskar", "start": "2027-03-24", "end": "2027-03-30"}, {"name": "Skírdagur", "start": "2027-03-25", "end": "2027-03-25"}, {"name": "Föstudagurinn langi", "start": "2027-03-26", "end": "2027-03-26"}, {"name": "Annar í páskum", "start": "2027-03-29", "end": "2027-03-29"}, {"name": "Sumardagurinn fyrsti", "start": "2027-04-22", "end": "2027-04-22"}, {"name": "Verkalýðsdagurinn", "start": "2027-05-01", "end": "2027-05-01"}, {"name": "Uppstigningardagur", "start": "2027-05-06", "end": "2027-05-06"}, {"name": "Hvítasunnudagur", "start": "2027-05-16", "end": "2027-05-16"}, {"name": "Annar í hvítasunnu", "start": "2027-05-17", "end": "2027-05-17"}], "place": {"faculty": "Læknadeild", "program": "Læknisfræði", "facultyEn": "Faculty of Medicine", "programEn": "Medicine"}, "teachers": [{"initials": "AB", "names": ["Agnar Bjarnason"]}, {"initials": "ABJ", "names": ["Anna Björg Jónsdóttir"]}, {"initials": "AEK", "names": ["Arna Elísabet Karlsdóttir"]}, {"initials": "AG", "names": ["Aðalsteinn Guðmundsson"]}, {"initials": "AP", "names": ["Aaron Palomares"]}, {"initials": "BB", "names": ["Bolli Bjarnason"]}, {"initials": "BG", "names": ["Berglind Guðmundsdóttir", "Björn Guðbjörnsson"]}, {"initials": "BGV", "names": ["Bjarni Geir Viðarsson"]}, {"initials": "BJ", "names": ["Bogi Jónsson"]}, {"initials": "BKJ", "names": ["Bergrós Kristín Jóhannesdóttir"]}, {"initials": "BRL", "names": ["Björn Rúnar Lúðvíksson"]}, {"initials": "BS", "names": ["Bárður Sigurgeirsson"]}, {"initials": "BSG", "names": ["Birna Sigurborg Guðmundsdóttir"]}, {"initials": "CPS", "names": ["Curtis Pendleton Snook"]}, {"initials": "DCJ", "names": ["Drífa Clausen Jónasdóttir"]}, {"initials": "DL", "names": ["Dóra Lúðvíksdóttir"]}, {"initials": "DOA", "names": ["Davíð Ottó Arnar"]}, {"initials": "DP", "names": ["Dýrleif Pétursdóttir"]}, {"initials": "EB", "names": ["Eyrún Baldursdóttir"]}, {"initials": "EBV", "names": ["Elsa Björk Valsdóttir"]}, {"initials": "EHH", "names": ["Eva Hrund Hlynsdóttir"]}, {"initials": "EHÞ", "names": ["Elín Helga Þórarinsdóttir"]}, {"initials": "ELS", "names": ["Emil Lárus Sigurðsson"]}, {"initials": "ERG", "names": ["Edda Rún Gunnarsdóttir"]}, {"initials": "ERJ", "names": ["Elísabet Reykdal Jóhannesdóttir"]}, {"initials": "ES", "names": ["Einar Stefánsson"]}, {"initials": "ESB", "names": ["Einar Stefán Björnsson"]}, {"initials": "EÚ", "names": ["Elfar Úlfarsson"]}, {"initials": "FJ", "names": ["Freyja Jónsdóttir", "Friðbert Jónasson"]}, {"initials": "GBP", "names": ["Guðný Björk Proppé"]}, {"initials": "GDB", "names": ["Guðrún Dóra Bjarnadóttir"]}, {"initials": "GG", "names": ["Gunnar Guðmundsson"]}, {"initials": "GKO", "names": ["Guðrún Katrín Oddsdóttir"]}, {"initials": "GMG", "names": ["Gerður María Gröndal"]}, {"initials": "GMZ", "names": ["Gunnar Már Zoéga"]}, {"initials": "GT", "names": ["Geir Tryggvason", "Gunnar Tómasson"]}, {"initials": "GÁ", "names": ["Guðrún Árnadóttir"]}, {"initials": "GÁG", "names": ["Guðrún Ásta Guðmundsdóttir"]}, {"initials": "GÞG", "names": ["Gunnar Þór Gunnarsson"]}, {"initials": "HB", "names": ["Harpa Björnsdóttir", "Hörður Björnsson"]}, {"initials": "HDB", "names": ["Helgi Davíð Björnsson"]}, {"initials": "HE", "names": ["Helga Eyjólfsdóttir"]}, {"initials": "HH", "names": ["Hannes Hrafnkelsson"]}, {"initials": "HHV", "names": ["Hannes Högni Vilhjálmsson"]}, {"initials": "HK", "names": ["Hjalti Kristjánsson"]}, {"initials": "HLB", "names": ["Helena Líndal Baldvinsdóttir"]}, {"initials": "HMB", "names": ["Hjalti Már Björnsson"]}, {"initials": "HP", "names": ["Hulda Pálsdóttir", "Hálfdán Pétursson"]}, {"initials": "HRS", "names": ["Helga Rut Steinsdóttir"]}, {"initials": "HS", "names": ["Hrönn Stefánsdóttir"]}, {"initials": "HTB", "names": ["Hans Tómas Björnsson"]}, {"initials": "HÓÓ", "names": ["Halla Ósk Ólafsdóttir"]}, {"initials": "HÞ", "names": ["Hildigunnur Þórsdóttir"]}, {"initials": "IG", "names": ["Ingibjörg Guðmundsdóttir"]}, {"initials": "IJG", "names": ["Ingibjörg Jóna Guðmundsdóttir"]}, {"initials": "IJI", "names": ["Inga Jóna Ingimarsdóttir"]}, {"initials": "ISÓ", "names": ["Inga Sif Ólafsdóttir"]}, {"initials": "JA", "names": ["Jórunn Atladóttir"]}, {"initials": "JAA", "names": ["Jónas Aðalsteinn Aðalsteinsson"]}, {"initials": "JB", "names": ["Jón Bjarnason"]}, {"initials": "JR", "names": ["Jóhann Róbertsson"]}, {"initials": "JRG", "names": ["Jóhann Ragnar Guðmundsson"]}, {"initials": "JSJ", "names": ["Jón Steinar Jónsson"]}, {"initials": "KGG", "names": ["Kári Gauti Guðlaugsson"]}, {"initials": "KHH", "names": ["Kristín Huld Haraldsdóttir"]}, {"initials": "KK", "names": ["Karl Kristjánsson", "Kolbrún Karlsdóttir"]}, {"initials": "KKA", "names": ["Karl Konráð Andersen"]}, {"initials": "KÞ", "names": ["Katrín Þórarinsdóttir"]}, {"initials": "LÓEC", "names": ["Lára Ósk Eggertsdóttir Claessen"]}, {"initials": "LÞ", "names": ["Lilja Þorkelsdóttir"]}, {"initials": "MG", "names": ["Magnús Gottfreðsson"]}, {"initials": "MIS", "names": ["Martin Ingi Sigurðsson"]}, {"initials": "MKM", "names": ["Magnús Karl Magnússon"]}, {"initials": "MSG", "names": ["María Soffía Gottfreðsdóttir"]}, {"initials": "MÓT", "names": ["Margrét Ólafía Tómasdóttir"]}, {"initials": "ND", "names": ["Nils Daníelsson"]}, {"initials": "OB", "names": ["Oddur Björnsson"]}, {"initials": "PGG", "names": ["Pétur Guðmann Guðmannsson"]}, {"initials": "PHM", "names": ["Páll Helgi Möller"]}, {"initials": "PTÖ", "names": ["Páll Torfi Önundarson"]}, {"initials": "PÓÓ", "names": ["Páll Óli Ólason"]}, {"initials": "RA", "names": ["Reynir Arngrímsson"]}, {"initials": "RB", "names": ["Rafn Benediktsson"]}, {"initials": "RBG", "names": ["Ragna Björg Guðbrandsdóttir"]}, {"initials": "RH", "names": ["Rafn Hilmarsson"]}, {"initials": "RHÞ", "names": ["Ragna Hlín Þorleifsdóttir"]}, {"initials": "RI", "names": ["Rakel Ingólfsdóttir"]}, {"initials": "RLJ", "names": ["Rosemary Lea Jones"]}, {"initials": "RP", "names": ["Ragnar Pálsson", "Runólfur Pálsson"]}, {"initials": "SAÓ", "names": ["Steinunn Arnars Ólafsdóttir"]}, {"initials": "SD", "names": ["Steingrímur Davíðsson"]}, {"initials": "SG", "names": ["Sigurður Guðjónsson"]}, {"initials": "SH", "names": ["Sif Hansdóttir", "Sigurdís Haraldsdóttir"]}, {"initials": "SHH", "names": ["Sveinn Hákon Harðarson"]}, {"initials": "SHÞ", "names": ["Svava Hólmfríður Þórðardóttir"]}, {"initials": "SK", "names": ["Sigurbergur Kárason"]}, {"initials": "SLR", "names": ["Svanheiður Lóa Rafnsdóttir"]}, {"initials": "SMF", "names": ["Steen Magnús Friðriksson"]}, {"initials": "SMM", "names": ["Sólrún Melkorka Maggadóttir"]}, {"initials": "SP", "names": ["Sigurveig Pétursdóttir"]}, {"initials": "SS", "names": ["Sædís Sævarsdóttir"]}, {"initials": "SYK", "names": ["Sigurður Yngvi Kristinsson"]}, {"initials": "SÞS", "names": ["Sævar Þór Sævarsson"]}, {"initials": "TG", "names": ["Tómas Guðbjartsson"]}, {"initials": "THR", "names": ["Telma Huld Ragnarsdóttir"]}, {"initials": "UÓS", "names": ["Unnur Ósk Stefánsdóttir"]}, {"initials": "VSI", "names": ["Vicente Sanchez-Brunete Ingelmo"]}, {"initials": "ÁDJ", "names": ["Ásta Dögg Jónasdóttir"]}, {"initials": "ÁRI", "names": ["Áróra Rós Ingadóttir"]}, {"initials": "ÁSG", "names": ["Ásvaldur Sigmar Guðmundsson"]}, {"initials": "ÓBÓ", "names": ["Ólöf Birna Ólafsdóttir"]}, {"initials": "ÓGV", "names": ["Ólína Guðbjörg Viðarsdóttir"]}, {"initials": "ÓS", "names": ["Ólafur Sigmundsson"]}, {"initials": "ÞB", "names": ["Þórir Bergsson"]}, {"initials": "ÞH", "names": ["Þórhildur Halldórsdóttir"]}, {"initials": "ÞI", "names": ["Þorvaldur Ingvarsson"]}, {"initials": "ÞJ", "names": ["Þórunn Jónsdóttir"]}, {"initials": "ÞJA", "names": ["Þórir Jökull Auðólfsson"]}, {"initials": "ÞJH", "names": ["Þórdís Jóna Hrafnkelsdóttir"]}, {"initials": "ÞJL", "names": ["Þorvarður Jón Löve"]}, {"initials": "ÞS", "names": ["Þorkell Snæbjörnsson"]}], "school": "HVS", "layout": 5}</script>
+<script>
+(function () {
+  var DATA = JSON.parse(document.getElementById('tt-data').textContent);
+  // The page's own words in both languages (site.js switches; data such
+  // as course names stays as Ugla has it).
+  var TEXT = {
+    is: { days: ['Mán', 'Þri', 'Mið', 'Fim', 'Fös', 'Lau', 'Sun'], week: 'Vika', prev: 'Fyrri vika',
+      next: 'Næsta vika', print: 'Prenta', noWeeks: 'Engir tímar birtir.', noSessions: 'Engir tímar þessa viku.',
+      list: 'Allir tímar', teachers: 'Kennarar', course: 'Námskeið', kind: 'Tegund', time: 'Tími',
+      room: 'Stofa', weeks: 'Vikur', initials: 'Upphafsstafir', teacher: 'Kennari', comment: 'Athugasemd',
+      terms: {} },
+    en: { days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], week: 'Week', prev: 'Previous week',
+      next: 'Next week', print: 'Print', noWeeks: 'No sessions published.', noSessions: 'No sessions this week.',
+      list: 'All sessions', teachers: 'Teachers', course: 'Course', kind: 'Type', time: 'Time',
+      room: 'Room', weeks: 'Weeks', initials: 'Initials', teacher: 'Teacher', comment: 'Comment',
+      terms: { Vor: 'Spring', Haust: 'Autumn', Sumar: 'Summer' } }
+  };
+  function lang() { return document.documentElement.dataset.lang === 'en' ? 'en' : 'is'; }
+  function T() { return TEXT[lang()]; }
+
+  var PALETTE = ['#2563eb', '#0f766e', '#b45309', '#7c3aed', '#be123c', '#15803d',
+                 '#0369a1', '#a21caf', '#4d7c0f', '#c2410c'];
+  var colors = {};
+  DATA.courses.forEach(function (c, i) { colors[c.id] = c.color || PALETTE[i % PALETTE.length]; });
+  var names = {};
+  var namesEn = {};
+  DATA.courses.forEach(function (c) { names[c.id] = c.name; namesEn[c.id] = c.nameEn || c.name; });
+  // A course's name in the chosen language (Ugla's English where it has one).
+  function courseName(id) { return (lang() === 'en' ? namesEn[id] : names[id]) || ''; }
+
+  // Session names start with their type ("Fyrirlestur-A", "Dæmatími 2"):
+  // that word in English, the rest as it is.
+  var KIND_EN = [
+    ['Fyrirlestrar', 'Lectures'], ['Fyrirlestur', 'Lecture'], ['Dæmatímar', 'Problem sessions'],
+    ['Dæmatími', 'Problem session'], ['Verklegt', 'Lab'], ['Verklegar æfingar', 'Lab'],
+    ['Hópur', 'Group'], ['Umræðutímar', 'Discussion sessions'], ['Umræðutími', 'Discussion session'],
+    ['Æfingatímar', 'Practice sessions'], ['Æfingatími', 'Practice session'],
+    ['Verkefnatímar', 'Project sessions'], ['Verkefnatími', 'Project session'],
+    ['Málstofa', 'Seminar'], ['Vinnustofa', 'Workshop'], ['Tölvutímar', 'Computer labs'],
+    ['Tölvutími', 'Computer lab'], ['Próf', 'Exam']
+  ];
+  function kindText(kind) {
+    var text = String(kind || '');
+    if (lang() !== 'en') return text;
+    for (var i = 0; i < KIND_EN.length; i++) {
+      var is = KIND_EN[i][0];
+      if (text.toLowerCase().indexOf(is.toLowerCase()) === 0) return KIND_EN[i][1] + text.slice(is.length);
+    }
+    return text;
+  }
+
+  // The university calendar's days off, in English where the name is a
+  // known one; any other stays as the calendar has it.
+  var HOLIDAY_EN = {
+    'nýársdagur': 'New Year\'s Day', 'skírdagur': 'Maundy Thursday',
+    'föstudagurinn langi': 'Good Friday', 'páskadagur': 'Easter Sunday',
+    'annar í páskum': 'Easter Monday', 'páskafrí': 'Easter break', 'páskaleyfi': 'Easter break',
+    'sumardagurinn fyrsti': 'First Day of Summer', 'verkalýðsdagurinn': 'Labour Day',
+    '1. maí': 'Labour Day', 'uppstigningardagur': 'Ascension Day',
+    'hvítasunnudagur': 'Whit Sunday', 'annar í hvítasunnu': 'Whit Monday',
+    'þjóðhátíðardagurinn': 'National Day', '17. júní': 'National Day',
+    'frídagur verslunarmanna': 'Commerce Day', 'fullveldisdagurinn': 'Sovereignty Day',
+    '1. desember': 'Sovereignty Day', 'aðfangadagur': 'Christmas Eve', 'jóladagur': 'Christmas Day',
+    'annar í jólum': 'Boxing Day', 'gamlársdagur': 'New Year\'s Eve', 'jólafrí': 'Christmas break',
+    'jólaleyfi': 'Christmas break', 'prófatímabil': 'Exam period', 'próftímabil': 'Exam period',
+    'námsmatsdagar': 'Assessment days', 'vetrarfrí': 'Winter break', 'haustfrí': 'Autumn break',
+    'kennsluhlé': 'Teaching break', 'frí': 'Holiday', 'lokað': 'Closed'
+  };
+  function holidayText(name) {
+    var text = String(name || '');
+    if (lang() !== 'en') return text;
+    return HOLIDAY_EN[text.trim().toLowerCase()] || text;
+  }
+  var PX_PER_MIN = 0.9, DAY_START = 8 * 60 + 20, DAY_END = 19 * 60;
+
+  function minutes(t) { var p = t.split(':'); return +p[0] * 60 + +p[1]; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function shortDate(iso, add) {
+    var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + (add || 0));
+    return d.getUTCDate() + '.' + (d.getUTCMonth() + 1) + '.';
+  }
+  function ranges(weeks) {
+    var out = [], run = [];
+    weeks.slice().sort(function (a, b) { return a - b; }).forEach(function (w) {
+      if (run.length && w === run[run.length - 1] + 1) { run.push(w); return; }
+      if (run.length) out.push(run.length === 1 ? run[0] : run[0] + '-' + run[run.length - 1]);
+      run = [w];
+    });
+    if (run.length) out.push(run.length === 1 ? run[0] : run[0] + '-' + run[run.length - 1]);
+    return out.join(', ');
+  }
+
+  // Date (YYYY-MM-DD) -> the calendar's names for it, from DATA.holidays.
+  var holidayNames = {};
+  (DATA.holidays || []).forEach(function (h) {
+    var d = new Date(h.start + 'T12:00:00Z'), last = new Date(h.end + 'T12:00:00Z');
+    for (; d <= last; d.setUTCDate(d.getUTCDate() + 1)) {
+      var key = d.toISOString().slice(0, 10);
+      (holidayNames[key] = holidayNames[key] || []);
+      if (holidayNames[key].indexOf(h.name) < 0) holidayNames[key].push(h.name);
+    }
+  });
+  function isoDate(monday, add) {
+    var d = new Date(monday + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + add);
+    return d.toISOString().slice(0, 10);
+  }
+  function weekHolidays(monday) {
+    var seen = [];
+    for (var i = 0; i < 7; i++) {
+      (holidayNames[isoDate(monday, i)] || []).map(holidayText)
+        .forEach(function (n) { if (seen.indexOf(n) < 0) seen.push(n); });
+    }
+    return seen;
+  }
+
+  // Teachers, only on a page published "með kennurum": initials on each
+  // session (s.teachers), names in DATA.teachers - never an id.
+  var teacherNames = {};
+  (DATA.teachers || []).forEach(function (t) { teacherNames[t.initials] = t.names.join(', '); });
+  function teacherText(s, full) {
+    return (s.teachers || []).map(function (i) {
+      return full && teacherNames[i] ? i + ' ' + teacherNames[i] : i;
+    }).join(', ');
+  }
+
+  var select = document.getElementById('week');
+  function weekLabel(w) {
+    var off = weekHolidays(w.monday);
+    return T().week + ' ' + w.week + ' (' + shortDate(w.monday) + ' – ' + shortDate(w.monday, 4) + ')' +
+      (off.length ? ' – ' + off.join(', ') : '');
+  }
+  function fillWeeks() {
+    var chosen = select.value;
+    select.innerHTML = '';
+    DATA.weeks.forEach(function (w) {
+      var opt = document.createElement('option');
+      opt.value = w.week;
+      opt.textContent = weekLabel(w);
+      select.appendChild(opt);
+    });
+    if (chosen) select.value = chosen;
+  }
+  fillWeeks();
+  var today = new Date().toISOString().slice(0, 10);
+  var current = DATA.weeks.filter(function (w) { return w.monday <= today; }).pop();
+  if (current && today <= DATA.weeks[DATA.weeks.length - 1].monday) select.value = current.week;
+
+  // Course key: every course on the page, in its colour.
+  function drawKey() {
+    document.getElementById('key').innerHTML = DATA.courses.map(function (c) {
+      return '<span><i class="tt-swatch" style="background:' + colors[c.id] + '"></i><b>' + esc(c.id) +
+        '</b>' + esc(courseName(c.id)) + '</span>';
+    }).join('');
+  }
+
+  function draw() {
+    var grid = document.getElementById('grid');
+    var week = +select.value;
+    var info = DATA.weeks.filter(function (w) { return w.week === week; })[0];
+    var monday = (info || {}).monday;
+    document.getElementById('printWeek').textContent = info ? weekLabel(info) : '';
+    var events = DATA.sessions.filter(function (s) { return s.weeks.indexOf(week) >= 0; });
+    if (!DATA.weeks.length) { grid.innerHTML = '<p class="tt-empty">' + esc(T().noWeeks) + '</p>'; return; }
+    var days = events.some(function (s) { return s.day > 4; }) ? 7 : 5;
+    var end = DAY_END;
+    events.forEach(function (s) { end = Math.max(end, minutes(s.end)); });
+    var height = (end - DAY_START) * PX_PER_MIN;
+    var h = '<div class="tt-grid" style="--days:' + days + '"><div class="tt-head"></div>';
+    var dayHoliday = [];
+    for (var d = 0; d < days; d++) {
+      dayHoliday[d] = monday ? (holidayNames[isoDate(monday, d)] || []).map(holidayText).join(' · ') : '';
+      h += '<div class="tt-head' + (dayHoliday[d] ? ' tt-holiday' : '') + '">' + T().days[d] +
+        (monday ? ' ' + shortDate(monday, d) : '') +
+        (dayHoliday[d] ? '<span class="tt-holiday-name">' + esc(dayHoliday[d]) + '</span>' : '') + '</div>';
+    }
+    h += '<div class="tt-times" style="height:' + height + 'px">';
+    for (var t = DAY_START; t < end; t += 50) {
+      h += '<div class="tt-time" style="top:' + ((t - DAY_START) * PX_PER_MIN) + 'px">' +
+        String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') + '</div>';
+    }
+    h += '</div>';
+    for (d = 0; d < days; d++) {
+      h += '<div class="tt-day' + (dayHoliday[d] ? ' tt-holiday' : '') + '" style="height:' + height + 'px"' +
+        (dayHoliday[d] ? ' title="' + esc(dayHoliday[d]) + '"' : '') + '>';
+      for (t = DAY_START; t < end; t += 50) {
+        h += '<div class="tt-line" style="top:' + ((t - DAY_START) * PX_PER_MIN) + 'px"></div>';
+      }
+      // Side-by-side lanes for sessions that overlap (electives, groups).
+      var dayEvents = events.filter(function (s) { return s.day === d; })
+        .sort(function (a, b) { return minutes(a.start) - minutes(b.start); });
+      var clusters = [], cluster = null, clusterEnd = -1;
+      dayEvents.forEach(function (s) {
+        if (!cluster || minutes(s.start) >= clusterEnd) { cluster = []; clusters.push(cluster); clusterEnd = -1; }
+        cluster.push(s); clusterEnd = Math.max(clusterEnd, minutes(s.end));
+      });
+      clusters.forEach(function (group) {
+        var laneEnds = [];
+        group.forEach(function (s) {
+          var lane = 0;
+          while (laneEnds[lane] !== undefined && laneEnds[lane] > minutes(s.start)) lane++;
+          laneEnds[lane] = minutes(s.end); s._lane = lane;
+        });
+        var lanes = laneEnds.length;
+        group.forEach(function (s) {
+          var top = (minutes(s.start) - DAY_START) * PX_PER_MIN;
+          var hgt = (minutes(s.end) - minutes(s.start)) * PX_PER_MIN;
+          // Course, then type, room and teachers each on a line of their own.
+          var lines = [kindText(s.kind), s.room, teacherText(s)].filter(Boolean)
+            .map(function (line) { return '<span>' + esc(line) + '</span>'; }).join('');
+          h += '<div class="tt-ev" style="top:' + top + 'px;height:' + hgt + 'px;left:calc(' +
+            (100 * s._lane / lanes) + '% + 1px);width:calc(' + (100 / lanes) + '% - 2px);background:' +
+            colors[s.course] + '" title="' + esc(s.course + ' ' + courseName(s.course) + '\n' +
+            kindText(s.kind) + ' ' + s.start + '-' + s.end + '\n' + s.room +
+            (teacherText(s, true) ? '\n' + teacherText(s, true) : '')) + '"><b>' + esc(s.course) + '</b>' +
+            lines + '</div>';
+        });
+      });
+      h += '</div>';
+    }
+    h += '</div>';
+    if (!events.length) h += '<p class="tt-empty">' + esc(T().noSessions) + '</p>';
+    grid.innerHTML = h;
+  }
+
+  function drawLists() {
+    var withTeachers = !!DATA.teachers;
+    document.getElementById('listTitle').textContent = T().list;
+    var rows = '<tr><th>' + T().course + '</th><th>' + T().kind + '</th><th>' + T().time + '</th><th>' +
+      T().room + '</th><th>' + T().weeks + '</th>' + (withTeachers ? '<th>' + T().teachers + '</th>' : '') + '</tr>';
+    DATA.sessions.forEach(function (s) {
+      rows += '<tr><td><span class="tt-swatch" style="background:' + colors[s.course] + ';margin-right:6px"></span>' +
+        esc(s.course) + (courseName(s.course) ? ' ' + esc(courseName(s.course)) : '') + '</td><td>' +
+        esc(kindText(s.kind)) + '</td><td>' + T().days[s.day] + ' ' + s.start + '-' + s.end + '</td><td>' +
+        esc(s.room) + '</td><td>' + ranges(s.weeks) + '</td>' +
+        (withTeachers ? '<td>' + esc(teacherText(s)) + '</td>' : '') + '</tr>';
+    });
+    document.getElementById('list').innerHTML = rows;
+    if (withTeachers && DATA.teachers.length) {
+      document.getElementById('teachersTitle').textContent = T().teachers;
+      var key = '<tr><th>' + T().initials + '</th><th>' + T().teacher + '</th></tr>';
+      DATA.teachers.forEach(function (t) {
+        key += '<tr><td>' + esc(t.initials) + '</td><td>' + esc(t.names.join(', ')) + '</td></tr>';
+      });
+      document.getElementById('teachers').innerHTML = key;
+      document.getElementById('teachersCard').hidden = false;
+    }
+  }
+
+  // Everything with words in it - again whenever the language changes.
+  function render() {
+    var termEl = document.querySelector('.term');
+    if (!termEl.dataset.is) termEl.dataset.is = termEl.textContent;
+    var word = termEl.dataset.is.split(' ')[0];
+    termEl.textContent = T().terms[word] ? termEl.dataset.is.replace(word, T().terms[word]) : termEl.dataset.is;
+    document.getElementById('prev').setAttribute('aria-label', T().prev);
+    document.getElementById('next').setAttribute('aria-label', T().next);
+    select.setAttribute('aria-label', T().week);
+    document.getElementById('print').textContent = T().print;
+    fillWeeks();
+    drawKey();
+    draw();
+    drawLists();
+    drawComment();
+  }
+
+  // The admin's note, as plain text (textContent: never HTML).
+  function drawComment() {
+    if (!DATA.comment) return;
+    if (DATA.commentSide) {
+      document.getElementById('commentSideTitle').textContent = T().comment;
+      document.getElementById('commentSideText').textContent = DATA.comment;
+      document.getElementById('commentSide').hidden = false;
+      return;
+    }
+    document.getElementById('commentTitle').textContent = T().comment;
+    document.getElementById('comment').textContent = DATA.comment;
+    document.getElementById('commentCard').hidden = false;
+  }
+
+  function step(delta) {
+    var i = select.selectedIndex + delta;
+    if (i >= 0 && i < select.options.length) { select.selectedIndex = i; draw(); }
+  }
+  select.addEventListener('change', draw);
+  document.getElementById('prev').addEventListener('click', function () { step(-1); });
+  document.getElementById('next').addEventListener('click', function () { step(1); });
+  document.getElementById('print').addEventListener('click', function () { window.print(); });
+  document.addEventListener('spoi:lang', render);
+  render();
+})();
+</script>
+</body>
+</html>
